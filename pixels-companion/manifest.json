@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "Pixels Companion (perso)",
+  "version": "0.1.0",
+  "description": "Panneau compagnon personnel pour Pixels (play.pixels.xyz), inspiré de PGA. Affichage seulement, aucune automatisation.",
+  "permissions": ["storage"],
+  "host_permissions": ["https://play.pixels.xyz/*", "https://pixelore.wiki/*"],
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "Pixels Companion",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "background": {
+    "service_worker": "src/background/background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://play.pixels.xyz/*"],
+      "js": ["src/content/content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

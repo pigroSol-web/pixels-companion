@@ -1,0 +1,203 @@
+/* panel.css
+   Identité : compagnon de ferme pixel. Palette terre/pousse plutôt que les à-plats
+   "cream + terracotta" ou "dark + neon" génériques — ancrée dans l'univers de Pixels
+   (ferme, terre, récolte) plutôt que dans un thème générique de dashboard. */
+
+:host {
+  all: initial;
+  display: block;
+}
+
+.pga-wrapper {
+  font-family: ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+  color: #f2ead8;
+}
+
+.pga-wrapper * {
+  box-sizing: border-box;
+}
+
+/* --- Icône pixel-art (pousse), dessinée en CSS pur via box-shadow --- */
+.pga-pixel-icon {
+  --p: 3px;
+  width: calc(var(--p) * 5);
+  height: calc(var(--p) * 5);
+  position: relative;
+  flex-shrink: 0;
+  display: inline-block;
+}
+.pga-pixel-icon::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--p);
+  height: var(--p);
+  box-shadow:
+    calc(var(--p) * 2) 0 0 #8bc34a,
+    calc(var(--p) * 1) var(--p) 0 #8bc34a,
+    calc(var(--p) * 2) var(--p) 0 #8bc34a,
+    calc(var(--p) * 3) var(--p) 0 #8bc34a,
+    calc(var(--p) * 2) calc(var(--p) * 2) 0 #6b9e3a,
+    calc(var(--p) * 2) calc(var(--p) * 3) 0 #6b9e3a,
+    calc(var(--p) * 2) calc(var(--p) * 4) 0 #e3a94b;
+}
+
+/* --- Onglet flottant (état replié), centré verticalement --- */
+.pga-tab {
+  position: fixed;
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
+  z-index: 2147483000;
+  display: flex;
+  align-items: center;
+  padding: 14px 9px;
+  background: #211d17;
+  border: 1px solid #453d2c;
+  border-right: none;
+  border-radius: 10px 0 0 10px;
+  cursor: pointer;
+  box-shadow: -2px 2px 8px rgba(0, 0, 0, 0.35);
+}
+.pga-tab:hover {
+  background: #2c2618;
+}
+.pga-tab:focus-visible {
+  outline: 2px solid #e3a94b;
+  outline-offset: 2px;
+}
+.pga-wrapper.panel-open .pga-tab {
+  display: none;
+}
+
+/* --- Panneau principal : plein hauteur, collé au bord droit, glisse depuis l'extérieur --- */
+.pga-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2147483000;
+  width: 360px;
+  display: flex;
+  flex-direction: row;
+  background: #211d17;
+  border-left: 1px solid #453d2c;
+  box-shadow: -4px 0 16px rgba(0, 0, 0, 0.4);
+  transform: translateX(100%);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.18s ease, opacity 0.18s ease;
+}
+.pga-panel.is-open {
+  transform: translateX(0);
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pga-panel {
+    transition: none;
+  }
+}
+
+/* --- Rail d'icônes à gauche du panneau --- */
+.pga-rail {
+  width: 52px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 0;
+  background: #1a1712;
+  border-right: 1px solid #453d2c;
+  overflow-y: auto;
+}
+.pga-rail-logo {
+  margin-bottom: 8px;
+}
+.pga-rail-btn {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: #b7a98a;
+  cursor: pointer;
+  padding: 0;
+}
+.pga-rail-btn svg {
+  width: 18px;
+  height: 18px;
+}
+.pga-rail-btn:hover {
+  color: #f2ead8;
+  background: #2c2618;
+}
+.pga-rail-btn.is-active {
+  color: #211d17;
+  background: #8bc34a;
+}
+.pga-rail-btn:focus-visible {
+  outline: 2px solid #e3a94b;
+  outline-offset: 2px;
+}
+
+/* --- Colonne principale : en-tête (nom de la section) + contenu --- */
+.pga-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.pga-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 14px;
+  border-bottom: 1px solid #453d2c;
+  flex-shrink: 0;
+}
+.pga-header-title {
+  flex: 1;
+  margin: 0;
+  font-family: ui-monospace, "Cascadia Code", "Segoe UI Mono", Consolas, monospace;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #e3a94b;
+}
+.pga-close {
+  background: none;
+  border: none;
+  color: #b7a98a;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  padding: 4px;
+}
+.pga-close:hover {
+  color: #f2ead8;
+}
+.pga-close:focus-visible {
+  outline: 2px solid #e3a94b;
+  outline-offset: 2px;
+}
+
+.pga-content {
+  flex: 1;
+  padding: 14px;
+  overflow-y: auto;
+}
+.pga-empty {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #b7a98a;
+}
