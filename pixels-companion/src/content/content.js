@@ -168,6 +168,194 @@
 
     const LABELS = Object.fromEntries(SECTIONS.map((s) => [s.id, s.label]));
 
+    // ----- utilitaires pour récupérer et parser les stats joueur -----
+    function escapeHtml(s) {
+      if (s === null || s === undefined) return '';
+      return String(s)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function formatSkillsFromLevels(levelsObj) {
+      if (!levelsObj || typeof levelsObj !== 'object') return null;
+      const entries = Object.entries(levelsObj)
+        .filter(([k]) => !['total', 'overall'].includes(k)) // exclut total/overall
+        .map(([k, v]) => {
+          const name = k;
+          const level = (v && typeof v.level === 'number') ? v.level : (v && v.level ? v.level : 'N/D');
+          return { name, level };
+        });
+      return entries;
+    }
+
+    function pickReputation(player) {
+      if (!player || typeof player !== 'object') return null;
+      // recherches sur plusieurs clés possibles
+      const candKeys = ['reputation', 'rep', 'reputationScore', 'reputation_score', 'score'];
+      for (const k of candKeys) {
+        if (k in player && player[k] !== undefined && player[k] !== null) return String(player[k]);
+      }
+      // recherche sommaire pour une clé contenant 'rep'
+      for (const key of Object.keys(player || {})) {
+        if (/rep/i.test(key) && player[key] !== undefined && player[key] !== null) return String(player[key]);
+      }
+      return null;
+    }
+
+	// Calcul approximatif de la reputation (inspiré de PlayerCard.jsx)
+	function computeReputationFromPlayer(player) {
+	  if (!player) return { reputation: 'N/D', breakdown: '' };
+
+	  const memberships = player.memberships || {};
+	  const quests = player.quests || [];
+	  const petCount = (player.pets && player.pets.length) || 0;
+
+	  let discordRep = memberships["Discord"] ? 100 : 0;
+	  let phoneRep = memberships["phone"] ? 50 : 0;
+	  let emailRep = memberships["email"] ? 5 : 0;
+	  let twitterRep = memberships["Twitter"] ? 50 : 0;
+
+	  const hasVip = !!(memberships["vip"] || memberships["nftLand-pixels"]);
+	  const vipTier = (memberships["vip"] && memberships["vip"].count) || 0;
+	  let vipRep = hasVip ? 1500 : 0;
+	  if (vipTier === 2) vipRep += 500;
+	  else if (vipTier === 3) vipRep += 1500;
+	  else if (vipTier === 4) vipRep += 3000;
+
+	  const loRep = memberships["nftLand-pixels"] ? Math.min(5000 + ((memberships["nftLand-pixels"].count || 1) - 1) * 500, 30000) : 0;
+	  const petRep = petCount > 0 ? Math.min(15 * petCount + 15, 105) : 0;
+
+	  // Guild membership detection (simple)
+	  let guildRep = 0;
+	  for (const key of Object.keys(memberships)) {
+		if (key.startsWith("guild-member") || key.startsWith("guild-")) {
+		  guildRep = 30;
+		  break;
+		}
+	  }
+
+	  // Account age contribution: createdAt is in ms in the API sample
+	  const createdAt = player.createdAt || player.createdAtMillis || null;
+	  let accountAgeRep = 0;
+	  if (createdAt) {
+		const days = Math.max(1, Math.floor((Date.now() - Number(createdAt)) / (1000 * 60 * 60 * 24)));
+		accountAgeRep = Math.log10(days * 0.2) * 40; // same formula as PlayerCard.jsx
+	  }
+
+	  // Quest-based reputation: best-effort, count completed quests with completions>0
+	  let questPoints = 0;
+	  const completedQuestsCount = Array.isArray(quests)
+		? quests.filter(q => q.isCompleted === true || (q.completions && q.completions >= 1)).length
+		: 0;
+	  // we don't have the detailed mapping of quest -> points, so add a small bonus per completed quest
+	  questPoints = completedQuestsCount * 5; // small heuristic
+
+	  let reputationTotal = discordRep + phoneRep + emailRep + twitterRep + vipRep + loRep + guildRep + petRep + accountAgeRep + questPoints;
+	  const breakdownLines = [
+		discordRep ? `Discord: ${discordRep}` : null,
+		phoneRep ? `Phone: ${phoneRep}` : null,
+		emailRep ? `Email: ${emailRep}` : null,
+		twitterRep ? `Twitter: ${twitterRep}` : null,
+		vipRep ? `VIP: ${Math.round(vipRep)}` : null,
+		loRep ? `NFT Land: ${Math.round(loRep)}` : null,
+		guildRep ? `Guild member: ${guildRep}` : null,
+		petRep ? `Pet owner: ${petRep}` : null,
+		`Account age contribution: ${accountAgeRep.toFixed(2)}`,
+		`Completed Quests (count heuristic): ${completedQuestsCount} (+${questPoints})`,
+	  ].filter(Boolean);
+
+	  return {
+		reputation: reputationTotal.toFixed(2),
+		breakdown: `<strong>Reputation Breakdown (ESTIMATE)</strong><br/>${breakdownLines.join("<br/>")}`,
+	  };
+	}
+
+    // ----- chargement et affichage de l'onglet Accueil -----
+	function loadHome(panelElement) {
+	  const contentEl = panelElement;
+	  contentEl.innerHTML = '<p class="pga-empty">Chargement des statistiques joueur…</p>';
+
+	  // lit le joueur configuré (ou pigroSol par défaut)
+	  chrome.storage.local.get(['playerUsername'], (res) => {
+		// res peut être undefined si erreur ; protège-toi
+		try {
+		  const username = (res && res.playerUsername) ? res.playerUsername : 'pigroSol';
+		  chrome.runtime.sendMessage({ type: 'FETCH_PLAYER_STATS', username }, (resp) => {
+			if (!resp) {
+			  contentEl.innerHTML = '<p class="pga-empty">Erreur : pas de réponse du background.</p>';
+			  return;
+			}
+			if (!resp.ok) {
+			  // Affiche l'erreur et le corps potentiellement fourni pour debugging
+			  const bodyNote = resp.body ? ` — ${escapeHtml(String(resp.body))}` : '';
+			  contentEl.innerHTML = `<p class="pga-empty">Erreur lors du fetch : ${escapeHtml(resp.error || 'inconnue')}${bodyNote}</p>`;
+			  return;
+			}
+			try {
+			  const json = resp.data;
+			  const player = (json && json.player) ? json.player : null;
+
+			  // Reputation : priorité au champ explicite, sinon calcul approximatif
+			  let reputation = pickReputation(player);
+			  let computedReputation = null;
+			  if (!reputation) {
+				// computeReputationFromPlayer doit exister dans le fichier (voir snippet fourni précédemment)
+				if (typeof computeReputationFromPlayer === 'function') {
+				  computedReputation = computeReputationFromPlayer(player);
+				  reputation = computedReputation.reputation || 'N/D';
+				} else {
+				  reputation = 'N/D';
+				}
+			  }
+
+			  // Completed Quests : compter les quests isCompleted true OR completions >= 1
+			  let completedQuests = 'N/D';
+			  if (player && Array.isArray(player.quests)) {
+				const count = player.quests.filter(q => (q.isCompleted === true) || (q.completions && q.completions >= 1)).length;
+				completedQuests = String(count);
+			  }
+
+			  // Skills : utiliser player.levels, exclure 'total' et 'overall'
+			  const skillsArr = formatSkillsFromLevels(player && player.levels);
+			  const skillsHtml = (skillsArr && skillsArr.length)
+				? '<ul>' + skillsArr.map(s => `<li><strong>${escapeHtml(s.name)}</strong>: ${escapeHtml(String(s.level))}</li>`).join('') + '</ul>'
+				: 'N/D';
+
+			  // note si la réponse provenait du cache
+			  const cacheNote = resp.cached ? '<p class="pga-empty">Données issues du cache.</p>' : '';
+
+			  // breakdown HTML (si calculé)
+			  const breakdownHtml = (computedReputation && computedReputation.breakdown) ? computedReputation.breakdown : '';
+
+			  const html = `
+				<div class="pga-home-stats">
+				  <dl>
+					<dt><strong>Reputation</strong></dt>
+					<dd>${escapeHtml(String(reputation))}</dd>
+
+					<dt><strong>Completed Quests</strong></dt>
+					<dd>${escapeHtml(completedQuests)}</dd>
+
+					<dt><strong>Skills</strong></dt>
+					<dd>${skillsHtml}</dd>
+				  </dl>
+
+				  ${breakdownHtml ? `<details class="pga-rep-details" style="margin-top:10px;color:var(--text-color)"><summary style="cursor:pointer;margin-bottom:6px">Voir le détail de la réputation (estimation)</summary><div class="pga-rep-breakdown">${breakdownHtml}</div></details>` : ''}
+				  ${cacheNote}
+				</div>
+			  `;
+			  contentEl.innerHTML = html;
+			} catch (e) {
+			  contentEl.innerHTML = `<p class="pga-empty">Erreur lors du parsing des données : ${escapeHtml(String(e))}</p>`;
+			}
+		  });
+		} catch (err) {
+		  contentEl.innerHTML = `<p class="pga-empty">Erreur storage interne : ${escapeHtml(String(err))}</p>`;
+		}
+	  });
+	}
+
     function setOpen(open) {
       panel.classList.toggle("is-open", open);
       panel.setAttribute("aria-hidden", String(!open));
@@ -182,6 +370,12 @@
       });
       headerTitle.textContent = LABELS[id] || "";
       chrome.storage.local.set({ activeTab: id });
+
+      // Si on active la tab 'home', charge les stats
+      if (id === 'home') {
+        const homePanel = shadow.querySelector('.pga-tab-panel[data-panel="home"]');
+        if (homePanel) loadHome(homePanel);
+      }
     }
 
     tabButton.addEventListener("click", (e) => {
@@ -223,9 +417,14 @@
     });
 
     // --- Restauration de l'état sauvegardé ---
-    chrome.storage.local.get(["panelOpen", "activeTab"]).then((res) => {
-      selectTab(res.activeTab || "home");
-      if (res.panelOpen) setOpen(true);
+    chrome.storage.local.get(["panelOpen", "activeTab"], (res) => {
+      // res peut être undefined si erreur ; protège-toi
+      try {
+        selectTab((res && res.activeTab) ? res.activeTab : "home");
+        if (res && res.panelOpen) setOpen(true);
+      } catch (err) {
+        console.warn('[Pixels Companion] Erreur lors de la restauration de l\'état :', err);
+      }
     });
 
     console.info("[Pixels Companion] Panneau injecté avec succès.");

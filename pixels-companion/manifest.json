@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "description": "Panneau compagnon personnel pour Pixels (play.pixels.xyz), inspiré de PGA. Affichage seulement, aucune automatisation.",
   "permissions": ["storage"],
-  "host_permissions": ["https://play.pixels.xyz/*", "https://pixelore.wiki/*"],
+  "host_permissions": ["https://play.pixels.xyz/*", "https://pixelore.wiki/*", "https://api.pixelore.wiki/*"],
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
@@ -26,6 +26,14 @@
       "matches": ["https://play.pixels.xyz/*"],
       "js": ["src/content/content.js"],
       "run_at": "document_idle"
-    }
-  ]
+    },
+	{
+	  "matches": ["https://pixelore.wiki/*"],
+	  "js": ["src/content/token_fetcher.js"],
+	  "run_at": "document_idle"
+	}
+  ],
+  "options_ui": {
+	  "page": "src/options/options.html", "open_in_tab": true
+  }
 }
