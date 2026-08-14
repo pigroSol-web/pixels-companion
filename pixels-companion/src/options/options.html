@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Pixels Companion — Options</title>
+    <style>
+      body{font-family:system-ui,Segoe UI,Roboto,Arial;max-width:720px;margin:20px;padding:18px;background:#fff;color:#111}
+      h1{font-size:18px;margin:0 0 12px}
+      label{display:block;margin:12px 0 6px;font-weight:600}
+      input[type="text"], textarea{width:100%;padding:8px;border:1px solid #ccc;border-radius:6px}
+      textarea{height:120px;resize:vertical}
+      .row{display:flex;gap:8px;margin-top:12px}
+      button{padding:8px 12px;border-radius:6px;border:none;background:#2b8a3e;color:#fff;cursor:pointer}
+      button.secondary{background:#666}
+      .note{margin-top:10px;color:#444;font-size:13px}
+      .status{margin-top:10px;font-size:13px}
+      .danger{color:#a00}
+    </style>
+  </head>
+  <body>
+    <h1>Pixels Companion — Options</h1>
+
+    <label for="username">Nom d'utilisateur (playerUsername)</label>
+    <input id="username" type="text" placeholder="pigroSol" />
+
+    <label for="token">Token API (playerApiToken) — Authorization Bearer</label>
+    <textarea id="token" placeholder="Coller ici le token Bearer (sans le mot 'Bearer') ou la valeur complète"></textarea>
+
+    <div class="row">
+      <button id="save">Enregistrer</button>
+      <button id="clear" class="secondary">Effacer</button>
+    </div>
+
+    <div class="status" id="status" aria-live="polite"></div>
+
+    <p class="note">
+      Remarque : le token est stocké localement dans ton navigateur (chrome.storage.local). Ne partage pas ce token.
+    </p>
+
+    <script src="options.js"></script>
+  </body>
+</html>
